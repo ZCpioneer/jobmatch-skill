@@ -10,10 +10,12 @@ description: JobMatch v4 岗位净余测算与简历匹配 Skill：按 28 城真
 
 ## 核心能力（4 工具统一口径）
 
-1. **`search_jobs`（`/v1/open/jobs`）**：免费检索官网真实岗位池（支持关键词、城市与相对净余增量筛选；需平台 Token，不消耗 AI 配额）。
-2. **`city_cost_calc`（`/v1/open/city-cost-calc`）**：单城市真实「税后减房租与生活开销净余」测算，免 Token 即可直接体验，与 Web 工作台共用同一套税费与 10 币种换算引擎（支持 `--currency` 与 `--remote`）。
-3. **`match_resume`（`/v1/open/match`）**：结合个人脱敏简历、当前城市基准与目标岗位运行深度匹配诊断与薪资/技能拆解。
-4. **`generate_report`（`/v1/open/report`）**：针对指定岗位生成「备战套件 / 沟通话术 / 面试大纲 / 核心判断（verdict）」，支持传入 `--file` / `--text` 或复用工作台简历。
+1. **`search_jobs`（`--list`）**：免费检索官网真实岗位池（支持中文/英文城市名、关键词与相对净余增量筛选；**免 Token 即可直接检索公开岗位池**，配置个人 Token 后可走 `/v1/open/jobs` 并记入个人审计，均不消耗 AI 配额）。
+2. **`city_cost_calc`（`--calc`）**：单城市真实「税后减房租与生活开销净余」测算，**免 Token 可直接运行**，与 Web 工作台共用同一套税费与 10 币种换算引擎（支持中英文城市名、`--currency` 与 `--remote`）。
+3. **`match_resume`（`--file` / `--text`）**：需先配置平台个人 Token（`JOBMATCH_API_KEY`）；结合脱敏简历、当前城市基准与目标岗位运行深度匹配诊断与薪资/技能拆解。
+4. **`generate_report`（`--report`）**：需先配置平台个人 Token（`JOBMATCH_API_KEY`）；针对指定岗位生成「备战套件 / 沟通话术 / 面试大纲 / 核心判断（verdict）」。
+
+> **调用前置检查**：执行 `--file` / `--text` / `--report` / `--me` 前先检查环境变量 `JOBMATCH_API_KEY` 是否已配置；未配置时可先用免 Token 的 `--list` 检索真实岗位或 `--calc` 测算城市净结余，并提示用户前往 `https://zcpionner.cloud/me/settings?tab=apikeys` 注册获取个人 Token 后再运行深度简历匹配。
 
 ## 平台注册与 Token（API Key）配置
 

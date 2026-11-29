@@ -16,6 +16,47 @@ DEFAULT_URL = os.getenv("JOBMATCH_API_URL", "https://zcpionner.cloud/v1").rstrip
 API_KEY = os.getenv("JOBMATCH_API_KEY", "").strip()
 USER_AGENT = "jobmatch-skill/4.0"
 
+CITY_ALIASES = {
+    "全部": "all",
+    "全国": "all",
+    "上海": "shanghai",
+    "北京": "beijing",
+    "深圳": "shenzhen",
+    "杭州": "hangzhou",
+    "广州": "guangzhou",
+    "成都": "chengdu",
+    "苏州": "suzhou",
+    "南京": "nanjing",
+    "武汉": "wuhan",
+    "西安": "xian",
+    "重庆": "chongqing",
+    "天津": "tianjin",
+    "长沙": "changsha",
+    "郑州": "zhengzhou",
+    "合肥": "hefei",
+    "厦门": "xiamen",
+    "青岛": "qingdao",
+    "大连": "dalian",
+    "香港": "hongkong",
+    "新加坡": "singapore",
+    "东京": "tokyo",
+    "伦敦": "london",
+    "柏林": "berlin",
+    "阿姆斯特丹": "amsterdam",
+    "硅谷": "siliconvalley",
+    "旧金山": "siliconvalley",
+    "纽约": "newyork",
+    "悉尼": "sydney",
+    "多伦多": "toronto",
+}
+
+
+def _norm_city(raw: str) -> str:
+    val = (raw or "").strip()
+    if not val:
+        return "all"
+    return CITY_ALIASES.get(val, val.lower())
+
 
 def _headers() -> dict[str, str]:
     headers = {"User-Agent": USER_AGENT}
@@ -56,6 +97,8 @@ def _print_jobs(data: dict) -> None:
     print(f"共检索到 {len(items)} 个真实岗位（总匹配 {data.get('total', len(items))} 条；搜索免费，不扣配额）：")
     for idx, job in enumerate(items, 1):
         raw_delta = job.get("deltaCny")
+        if raw_delta is None and isinstance(job.get("eval"), dict):
+            raw_delta = job["eval"].get("deltaCny")
         if raw_delta is None:
             delta_str = "薪资面议 (N/A)"
         else:
@@ -66,6 +109,8 @@ def _print_jobs(data: dict) -> None:
             f"{idx}. [{job.get('id')}] {job.get('company', '')} · {job.get('title', '')} "
             f"| {city_name} | {job.get('salaryText', '面议')} | {delta_str}"
         )
+        if job.get("reason"):
+            print(f"   亮点：{job['reason']}")
         if job.get("sourceUrl"):
             print(f"   {job['sourceUrl']}")
     if not items:
@@ -169,24 +214,39 @@ def main() -> int:
             return 0
 
         if args.list:
-            params = urllib.parse.urlencode(
-                {
+            city_id = _norm_city(args.city)
+            base_city = _norm_city(args.base_city)
+            limit = max(1, min(args.limit, 20))
+            if API_KEY:
+                params = urllib.parse.urlencode(
+                    {
+                        "q": args.q,
+                        "city_id": city_id,
+                        "base_city": base_city,
+                        "base_salary_k": str(args.base_salary_k),
+                        "limit": str(limit),
+                    }
+                )
+                data = _request_json(f"{base}/open/jobs?{params}", timeout=args.timeout)
+            else:
+                q_params: dict[str, str] = {
                     "q": args.q,
-                    "city_id": args.city,
-                    "base_city": args.base_city,
+                    "base_city": base_city,
                     "base_salary_k": str(args.base_salary_k),
-                    "limit": str(max(1, min(args.limit, 20))),
+                    "page_size": str(limit),
                 }
-            )
-            data = _request_json(f"{base}/open/jobs?{params}", timeout=args.timeout)
+                if city_id and city_id != "all":
+                    q_params["city_id"] = city_id
+                params = urllib.parse.urlencode(q_params)
+                data = _request_json(f"{base}/jobs?{params}", timeout=args.timeout)
             print(json.dumps(data, ensure_ascii=False, indent=2)) if args.json else _print_jobs(data)
             return 0
 
         if args.calc:
             payload: dict[str, object] = {
-                "target_city": args.target_city,
+                "target_city": _norm_city(args.target_city),
                 "target_salary_monthly": int(args.salary_k) * 1000,
-                "base_city": args.base_city,
+                "base_city": _norm_city(args.base_city),
                 "base_salary_k": args.base_salary_k,
                 "is_remote": bool(args.remote),
             }
